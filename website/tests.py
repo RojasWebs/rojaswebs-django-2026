@@ -12,10 +12,16 @@ from django.utils import timezone
 from .models import ContactThrottle, Post
 
 
-@override_settings(RESEND_API_KEY='test-key', CONTACT_FROM_EMAIL='site@example.com', CONTACT_TO_EMAIL='inbox@example.com')
+@override_settings(RESEND_API_KEY='test-key', CONTACT_FROM_EMAIL='site@example.com', CONTACT_TO_EMAIL='inbox@example.com', TURNSTILE_SITE_KEY='site-test', TURNSTILE_SECRET_KEY='secret-test')
 class ContactTests(TestCase):
     def setUp(self):
-        self.data = {'name': 'Test Visitor', 'email': 'visitor@example.com', 'message': 'A general project inquiry.', 'website': ''}
+        self.data = {'name': 'Test Visitor', 'email': 'visitor@example.com', 'message': 'A general project inquiry.', 'website': '', 'cf-turnstile-response': 'test-token'}
+        self.verifier = patch('website.views.requests.post')
+        self.verify = self.verifier.start()
+        self.addCleanup(self.verifier.stop)
+        self.verify.return_value.json.return_value = {
+            'success': True, 'hostname': 'rojaswebs.com', 'action': 'contact',
+        }
         self.sender = patch('website.views.resend.Emails.send', return_value={'id': 'accepted'})
         self.send = self.sender.start()
         self.addCleanup(self.sender.stop)
@@ -30,6 +36,26 @@ class ContactTests(TestCase):
         self.assertIn(self.data['message'], params['text'])
         self.assertEqual(self.send.call_count, 1)
         self.assertContains(self.client.get('/'), 'Your message has been sent')
+
+    def test_missing_challenge_never_sends(self):
+        self.assertEqual(self.client.post('/', {**self.data, 'cf-turnstile-response': ''}).status_code, 400)
+        self.verify.assert_not_called()
+        self.send.assert_not_called()
+
+    def test_invalid_challenge_never_sends(self):
+        for result in (
+            {'success': False},
+            {'success': True, 'hostname': 'other.example.com', 'action': 'contact'},
+            {'success': True, 'hostname': 'rojaswebs.com', 'action': 'other'},
+        ):
+            self.verify.return_value.json.return_value = result
+            self.assertEqual(self.client.post('/', self.data).status_code, 400)
+        self.send.assert_not_called()
+
+    @override_settings(TURNSTILE_SECRET_KEY='')
+    def test_missing_turnstile_secret_never_sends(self):
+        self.assertEqual(self.client.post('/', self.data).status_code, 503)
+        self.send.assert_not_called()
 
     def test_invalid_inputs_never_send_and_preserve_values(self):
         for changes in ({'name': ''}, {'email': 'bad'}, {'message': 'x' * 5001}):
