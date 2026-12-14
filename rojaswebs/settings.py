@@ -82,3 +82,10 @@ RESEND_API_KEY = os.environ.get('RESEND_API_KEY', '')
 CONTACT_FROM_EMAIL = os.environ.get('CONTACT_FROM_EMAIL', 'RojasWebs Contact Form <contact@rojaswebs.com>')
 CONTACT_TO_EMAIL = os.environ.get('CONTACT_TO_EMAIL', 'contact@rojaswebs.com')
 DATA_UPLOAD_MAX_MEMORY_SIZE = 65536
+
+# Both Turnstile keys are supplied through the private runtime environment.
+TURNSTILE_SITE_KEY = os.environ.get('TURNSTILE_SITE_KEY', '')
+TURNSTILE_SECRET_KEY = os.environ.get('TURNSTILE_SECRET_KEY', '')
+TURNSTILE_HOSTNAMES = tuple(host.strip().lower() for host in os.environ.get(
+    'TURNSTILE_HOSTNAMES', 'rojaswebs.com,www.rojaswebs.com'
+).split(',') if host.strip())
