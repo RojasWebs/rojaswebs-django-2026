@@ -242,7 +242,13 @@
                     {% endif %}
                 {% endfor %}
                 <p class="contact-notice">Please keep your message to general inquiries and avoid sharing sensitive personal information.</p>
-                <button type="submit">Send Message</button>
+                {% if turnstile_site_key %}
+                    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+                    <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-action="contact" data-theme="auto"></div>
+                {% else %}
+                    <p role="status">The contact form is temporarily unavailable.</p>
+                {% endif %}
+                <button type="submit"{% if not turnstile_site_key %} disabled{% endif %}>Send Message</button>
             </form>
         </section>
     </main>
