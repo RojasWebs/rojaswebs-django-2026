@@ -272,6 +272,7 @@ html[data-theme="light"] .theme-icon-moon {
 }
 
 .profile-photo {
+    border: 3px solid var(--accent);
     width: min(320px, 72%);
     object-fit: cover;
     object-position: 75% center;
