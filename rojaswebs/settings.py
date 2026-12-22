@@ -82,3 +82,9 @@ RESEND_API_KEY = os.environ.get('RESEND_API_KEY', '')
 CONTACT_FROM_EMAIL = os.environ.get('CONTACT_FROM_EMAIL', 'RojasWebs Contact Form <contact@rojaswebs.com>')
 CONTACT_TO_EMAIL = os.environ.get('CONTACT_TO_EMAIL', 'contact@rojaswebs.com')
 DATA_UPLOAD_MAX_MEMORY_SIZE = 65536
+
+# Gunicorn is loopback-only; Nginx overwrites X-Real-IP.
+CONTACT_TRUSTED_PROXY_IPS = ['127.0.0.1', '::1']
+TURNSTILE_SITE_KEY = os.environ.get('TURNSTILE_SITE_KEY', '')
+TURNSTILE_SECRET_KEY = os.environ.get('TURNSTILE_SECRET_KEY', '')
+TURNSTILE_HOSTNAMES = ['rojaswebs.com', 'www.rojaswebs.com']

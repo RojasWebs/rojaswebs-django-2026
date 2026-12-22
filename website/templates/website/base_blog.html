@@ -4,9 +4,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="{% block description %}Notes on web development, Django, and building real projects.{% endblock %}">
+    {% include 'website/_seo.html' %}
     <meta name="theme-color" content="#0f1519">
-    <title>{% block title %}Blog | RojasWebs{% endblock %}</title>
+    <title>{{ seo.title }}</title>
     <link rel="alternate" type="application/rss+xml" title="RojasWebs Blog" href="{% url 'website:blog_feed' %}">
     <link rel="icon" type="image/png" sizes="256x256" href="{% static 'website/images/rw-mark-red.png' %}">
     <link rel="apple-touch-icon" href="{% static 'website/images/rw-mark-red.png' %}">

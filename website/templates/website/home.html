@@ -4,9 +4,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="RojasWebs — development portfolio.">
+    {% include 'website/_seo.html' %}
     <meta name="theme-color" content="#0f1519">
-    <title>RojasWebs | Development Portfolio</title>
+    <title>{{ seo.title }}</title>
     <link rel="icon" type="image/png" sizes="256x256" href="{% static 'website/images/rw-mark-red.png' %}">
     <link rel="apple-touch-icon" href="{% static 'website/images/rw-mark-red.png' %}">
     {% include 'website/_theme_init.html' %}
@@ -242,6 +242,10 @@
                     {% endif %}
                 {% endfor %}
                 <p class="contact-notice">Please keep your message to general inquiries and avoid sharing sensitive personal information.</p>
+                {% if turnstile_site_key %}
+                    <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-action="contact"></div>
+                    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+                {% endif %}
                 <button type="submit">Send Message</button>
             </form>
         </section>

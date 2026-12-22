@@ -12,7 +12,7 @@ from django.utils import timezone
 from .models import ContactThrottle, Post
 
 
-@override_settings(RESEND_API_KEY='test-key', CONTACT_FROM_EMAIL='site@example.com', CONTACT_TO_EMAIL='inbox@example.com')
+@override_settings(RESEND_API_KEY='test-key', CONTACT_FROM_EMAIL='site@example.com', CONTACT_TO_EMAIL='inbox@example.com', TURNSTILE_SITE_KEY='', TURNSTILE_SECRET_KEY='')
 class ContactTests(TestCase):
     def setUp(self):
         self.data = {'name': 'Test Visitor', 'email': 'visitor@example.com', 'message': 'A general project inquiry.', 'website': ''}
@@ -65,13 +65,46 @@ class ContactTests(TestCase):
         self.assertEqual(self.client.post('/', self.data).status_code, 503)
         self.send.assert_not_called()
 
-    def test_rate_limit_and_shared_proxy_clients(self):
-        for _ in range(5):
-            self.assertEqual(self.client.post('/', self.data).status_code, 302)
-        self.assertEqual(self.client.post('/', self.data).status_code, 429)
-        self.assertEqual(self.client.post('/', {**self.data, 'email': 'another@example.com'}).status_code, 302)
+    def test_email_limit_survives_changing_ip_and_expires(self):
+        for i in range(5):
+            self.assertEqual(self.client.post('/', {**self.data, 'message': f'Inquiry {i}'}, REMOTE_ADDR=f'192.0.2.{i + 1}').status_code, 302)
+        self.assertEqual(self.client.post('/', {**self.data, 'message': 'Sixth inquiry'}, REMOTE_ADDR='192.0.2.99').status_code, 429)
         ContactThrottle.objects.update(expires_at=timezone.now())
         self.assertEqual(self.client.post('/', self.data).status_code, 302)
+
+    def test_ip_limit_survives_changing_email(self):
+        for i in range(10):
+            self.assertEqual(self.client.post('/', {**self.data, 'email': f'visitor{i}@example.com', 'message': f'Inquiry {i}'}).status_code, 302)
+        self.assertEqual(self.client.post('/', {**self.data, 'message': 'Another inquiry'}).status_code, 429)
+        self.assertEqual(self.send.call_count, 10)
+
+    def test_duplicate_survives_changing_ip_and_email(self):
+        self.assertEqual(self.client.post('/', self.data).status_code, 302)
+        response = self.client.post('/', {**self.data, 'email': 'another@example.com', 'message': ' A GENERAL   project inquiry. '}, REMOTE_ADDR='192.0.2.2')
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(self.send.call_count, 1)
+
+    def test_failed_delivery_can_be_retried(self):
+        self.send.side_effect = RuntimeError('provider unavailable')
+        with self.assertLogs('website.views', level='WARNING'):
+            self.assertEqual(self.client.post('/', self.data).status_code, 503)
+        self.send.side_effect = None
+        self.assertEqual(self.client.post('/', self.data).status_code, 302)
+
+    @override_settings(TURNSTILE_SITE_KEY='site', TURNSTILE_SECRET_KEY='secret')
+    def test_missing_bot_token_never_sends(self):
+        self.assertEqual(self.client.post('/', self.data).status_code, 400)
+        self.send.assert_not_called()
+
+    @override_settings(TURNSTILE_SITE_KEY='site', TURNSTILE_SECRET_KEY='secret')
+    @patch('website.contact_security.requests.post')
+    def test_valid_bot_check_sends_and_renders_widget(self, post):
+        post.return_value.json.return_value = {'success': True, 'hostname': 'rojaswebs.com', 'action': 'contact'}
+        response = self.client.post('/', {**self.data, 'cf-turnstile-response': 'token'})
+        self.assertEqual(response.status_code, 302)
+        self.send.assert_called_once()
+        self.assertContains(self.client.get('/'), 'class="cf-turnstile"')
+        self.assertNotContains(self.client.get('/'), 'data-sitekey="secret"')
 
     def test_database_failure_does_not_expose_error(self):
         with patch('website.views.allow_contact', side_effect=DatabaseError('private database detail')):
@@ -203,7 +236,7 @@ class BrandTests(TestCase):
 
     def test_birthstone_font_is_self_hosted(self):
         self.assertIsNotNone(finders.find('website/fonts/Birthstone-Regular.ttf'))
-        self.assertContains(self.client.get('/'), 'rounded-contact-1')
+        self.assertContains(self.client.get('/'), '/static/website/css/style.css')
 
 
 class TransparencyCopyTests(TestCase):
